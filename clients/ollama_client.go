@@ -14,6 +14,11 @@ type Message struct {
 	content string
 }
 
+type OllamaMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
 type OllamaClient struct {
 	model    string
 	client   *http.Client
@@ -25,6 +30,13 @@ type OllamaResponse struct {
 	Response   string `json:"response"`
 	Done       bool   `json:"done"`
 	Created_At string `json:"created_at"`
+}
+
+type OllamaResponseHistory struct {
+	Model      string        `json:"model"`
+	Message    OllamaMessage `json:"message"`
+	Done       bool          `json:"done"`
+	Created_At string        `json:"created_at"`
 }
 
 type StreamHandler = func(message string)
@@ -67,24 +79,40 @@ func (omc *OllamaClient) CreatePostCallStream(url string, body map[string]interf
 	for {
 		buf := make([]byte, 1024)
 		n, err := res.Body.Read(buf)
-
-		datastr := strings.ReplaceAll(string(buf), "\x00", "")
-		//fmt.Println(datastr)
-		var data OllamaResponse
-		unerr := json.Unmarshal([]byte(datastr), &data)
-		msg := data.Response
-		if unerr != nil {
-			return unerr
-		}
-		if n > 0 {
-			onStream(msg)
-			message = fmt.Sprintf("%s%s", message, msg)
-		}
+		//fmt.Println(string(buf))
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return err
+			break
+		}
+
+		datastr := strings.ReplaceAll(string(buf), "\x00", "")
+		datastr = strings.ReplaceAll(datastr, "\n", "")
+		datastr = strings.TrimSpace(datastr)
+		//fmt.Println(datastr)
+
+		var streamMessage string = ""
+		_, ok := body["messages"]
+		//fmt.Println("Is Chat", ok)
+		if ok {
+			var dataHist OllamaResponseHistory
+			unerr := json.Unmarshal([]byte(datastr), &dataHist)
+			if unerr != nil {
+				break
+			}
+			streamMessage = dataHist.Message.Content
+		} else {
+			var data OllamaResponse
+			unerr := json.Unmarshal([]byte(datastr), &data)
+			if unerr != nil {
+				break
+			}
+			streamMessage = data.Response
+		}
+		if n > 0 {
+			onStream(streamMessage)
+			message = fmt.Sprintf("%s%s", message, streamMessage)
 		}
 	}
 	onClose(message)
