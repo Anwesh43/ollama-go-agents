@@ -1,0 +1,182 @@
+package clients
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+type Message struct {
+	role    string
+	content string
+}
+
+type OllamaClient struct {
+	model    string
+	client   *http.Client
+	messages []Message
+}
+
+type OllamaResponse struct {
+	Model      string `json:"model"`
+	Response   string `json:"response"`
+	Done       bool   `json:"done"`
+	Created_At string `json:"created_at"`
+}
+
+type StreamHandler = func(message string)
+
+func (omc *OllamaClient) CreatePostCall(url string, body map[string]interface{}) (error, string) {
+	body["stream"] = false
+	bodyBuf, err := json.Marshal(body)
+	if err != nil {
+		return err, ""
+	}
+	req, err := http.NewRequest("POST", url, bytes.NewReader((bodyBuf)))
+	res, err := omc.client.Do(req)
+	if err != nil {
+		return err, ""
+	}
+	defer res.Body.Close()
+	bufRes, err := io.ReadAll(res.Body)
+
+	if err != nil {
+		return err, ""
+	}
+	return nil, string(bufRes)
+}
+
+func (omc *OllamaClient) CreatePostCallStream(url string, body map[string]interface{}, onStream StreamHandler, onClose StreamHandler) error {
+	body["stream"] = true
+	bodyBuf, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequest("POST", url, bytes.NewReader((bodyBuf)))
+	res, err := omc.client.Do(req)
+
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+
+	var message string = ""
+	for {
+		buf := make([]byte, 1024)
+		n, err := res.Body.Read(buf)
+
+		datastr := strings.ReplaceAll(string(buf), "\x00", "")
+		//fmt.Println(datastr)
+		var data OllamaResponse
+		unerr := json.Unmarshal([]byte(datastr), &data)
+		msg := data.Response
+		if unerr != nil {
+			return unerr
+		}
+		if n > 0 {
+			onStream(msg)
+			message = fmt.Sprintf("%s%s", message, msg)
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+	}
+	onClose(message)
+	return nil
+}
+
+func (omc *OllamaClient) Generate(prompt string) (error, string) {
+	body := make(map[string]interface{})
+	body["prompt"] = prompt
+	body["model"] = omc.model
+
+	err, res := omc.CreatePostCall("http://localhost:11434/api/generate", body)
+	if err != nil {
+		return err, ""
+	}
+	var data OllamaResponse
+	json.Unmarshal([]byte(res), &data)
+	return nil, data.Response
+}
+
+func (omc *OllamaClient) GenerateStream(prompt string, onStream StreamHandler, onClose StreamHandler) error {
+	body := make(map[string]interface{})
+	body["prompt"] = prompt
+	body["model"] = omc.model
+
+	err := omc.CreatePostCallStream("http://localhost:11434/api/generate", body, onStream, onClose)
+	if err != nil {
+		fmt.Println("Error", err)
+	}
+	return err
+}
+
+func (omc *OllamaClient) Chat(prompt string) (error, string) {
+	body := make(map[string]interface{})
+	omc.messages = append(omc.messages, Message{
+		role:    "user",
+		content: prompt,
+	})
+	body["model"] = omc.model
+	body["messages"] = omc.messages
+	err, res := omc.CreatePostCall("http://localhost:11434/api/chat", body)
+	if err != nil {
+		return err, ""
+	}
+	var data OllamaResponse
+	json.Unmarshal([]byte(res), &data)
+	body["messages"] = append(omc.messages, Message{
+		role:    "assisstant",
+		content: res,
+	})
+	return nil, data.Response
+}
+
+func (omc *OllamaClient) ChatStream(prompt string, onStream StreamHandler, onClose StreamHandler) error {
+	body := make(map[string]interface{})
+	omc.messages = append(omc.messages, Message{
+		role:    "user",
+		content: prompt,
+	})
+	body["model"] = omc.model
+	body["messages"] = omc.messages
+	err := omc.CreatePostCallStream("http://localhost:11434/api/chat", body, onStream, func(message string) {
+		body["messages"] = append(omc.messages, Message{
+			role:    "assisstant",
+			content: message,
+		})
+		onClose(message)
+	})
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func NewOllamaClient(model string) OllamaClient {
+	return OllamaClient{
+		model:  model,
+		client: &http.Client{},
+	}
+}
+
+func NewOllamaClientHistory(model string, systemInstruction string) OllamaClient {
+	messages := make([]Message, 0)
+	message := Message{
+		role:    "system",
+		content: systemInstruction,
+	}
+	messages = append(messages, message)
+	return OllamaClient{
+		model:    model,
+		client:   &http.Client{},
+		messages: messages,
+	}
+}
