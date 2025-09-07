@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	clients "com.gollm.ollamaagents/clients"
+	tools "com.gollm.ollamaagents/tools"
 )
 
 func ScanInput(omc clients.OllamaClient) {
@@ -32,18 +33,19 @@ func main() {
 	// } else {
 	// 	fmt.Println("RES", res)
 	// }
-	ch1 := make(chan int)
-	go func() {
-		// omc.GenerateStream("Tell me a story of a tree", func(message string) {
-		// 	fmt.Print(message)
-		// }, func(message string) {
-		// 	fmt.Println()
-		// 	fmt.Println("Stopped")
-		// 	ch1 <- 1
-		// })
-		ch1 <- 1
-	}()
-	<-ch1
-	omc2 := clients.NewOllamaClientHistory("llama3.2", "User a helpful assistant, you will be storing user instruction and greeting. Once you get name, ask them about their age, then ask them about profession, ask them about their gender. Ask this step by step.")
-	ScanInput(omc2)
+	// ch1 := make(chan int)
+	// go func() {
+	// 	// omc.GenerateStream("Tell me a story of a tree", func(message string) {
+	// 	// 	fmt.Print(message)
+	// 	// }, func(message string) {
+	// 	// 	fmt.Println()
+	// 	// 	fmt.Println("Stopped")
+	// 	// 	ch1 <- 1
+	// 	// })
+	// 	ch1 <- 1
+	// }()
+	// <-ch1
+	// omc2 := clients.NewOllamaClientHistory("llama3.2", "User a helpful assistant, you will be storing user instruction and greeting. Once you get name, ask them about their age, then ask them about profession, ask them about their gender. Ask this step by step.")
+	// ScanInput(omc2)
+	addTool := 
 }
