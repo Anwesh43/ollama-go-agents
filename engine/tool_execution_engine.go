@@ -20,21 +20,41 @@ type ToolExecutionStep struct {
 }
 
 type ToolExecutionSchema struct {
-	steps []ToolExecutionStep
+	Steps []ToolExecutionStep
 }
 
 type ToolExecutionEngine struct {
-	Running bool
 	wg      *sync.WaitGroup
+	Results []tools.ToolResult
+}
+
+func NewToolExecutionEngine() ToolExecutionEngine {
+	return ToolExecutionEngine{
+		wg: &sync.WaitGroup{},
+	}
 }
 
 func (engine *ToolExecutionEngine) Execute(tes ToolExecutionSchema) {
-	for _, step := range tes.steps {
+
+	for _, step := range tes.Steps {
 		engine.wg.Add(1)
 		go func() {
-			step.tool.Execution.Execute(step.parameter)
+			result := step.tool.Execution.Execute(step.parameter)
+			engine.Results = append(engine.Results, result)
 			engine.wg.Done()
 		}()
 	}
 	engine.wg.Wait()
+}
+
+func (engine *ToolExecutionEngine) GetResults() []tools.ToolResult {
+	return engine.Results
+}
+
+func NewToolExecutionStep(parameter map[string]string, mode Mode, tool tools.Tool) ToolExecutionStep {
+	return ToolExecutionStep{
+		parameter: parameter,
+		mode:      mode,
+		tool:      tool,
+	}
 }

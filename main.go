@@ -4,11 +4,103 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	clients "com.gollm.ollamaagents/clients"
+	engine "com.gollm.ollamaagents/engine"
 	tools "com.gollm.ollamaagents/tools"
 )
+
+type AddToolExn struct {
+}
+
+type SubToolExn struct {
+}
+
+type MulToolExn struct {
+}
+
+func (ate *AddToolExn) Execute(parameter map[string]string) tools.ToolResult {
+	ai := 0
+	bi := 0
+	var err error
+	a, ok := parameter["a"]
+	if ok {
+		ai, err = strconv.Atoi(a)
+		if err != nil {
+			return tools.ToolResult{
+				Response: "",
+			}
+		}
+	}
+	b, ok := parameter["b"]
+	if ok {
+		bi, err = strconv.Atoi(b)
+		if err != nil {
+			return tools.ToolResult{
+				Response: "",
+			}
+		}
+	}
+	return tools.ToolResult{
+		Response: fmt.Sprintf("%d", ai+bi),
+	}
+}
+
+func (sbr *SubToolExn) Execute(parameter map[string]string) tools.ToolResult {
+	ai := 0
+	bi := 0
+	var err error
+	a, ok := parameter["a"]
+	if ok {
+		ai, err = strconv.Atoi(a)
+		if err != nil {
+			return tools.ToolResult{
+				Response: "",
+			}
+		}
+	}
+	b, ok := parameter["b"]
+	if ok {
+		bi, err = strconv.Atoi(b)
+		if err != nil {
+			return tools.ToolResult{
+				Response: "",
+			}
+		}
+	}
+	return tools.ToolResult{
+		Response: fmt.Sprintf("%d", ai-bi),
+	}
+}
+
+func (mte *MulToolExn) Execute(parameter map[string]string) tools.ToolResult {
+	ai := 0
+	bi := 0
+	a, ok := parameter["a"]
+	var err error
+	if ok {
+		ai, err = strconv.Atoi(a)
+		if err != nil {
+			return tools.ToolResult{
+				Response: "",
+			}
+		}
+	}
+	b, ok := parameter["b"]
+	if ok {
+		bi, err = strconv.Atoi(b)
+		if err != nil {
+			return tools.ToolResult{
+				Response: "",
+			}
+		}
+	}
+	return tools.ToolResult{
+		Response: fmt.Sprintf("%d", ai*bi),
+	}
+}
 
 func ScanInput(omc clients.OllamaClient) {
 	reader := bufio.NewReader(os.Stdin)
@@ -47,5 +139,46 @@ func main() {
 	// <-ch1
 	// omc2 := clients.NewOllamaClientHistory("llama3.2", "User a helpful assistant, you will be storing user instruction and greeting. Once you get name, ask them about their age, then ask them about profession, ask them about their gender. Ask this step by step.")
 	// ScanInput(omc2)
-	addTool := 
+
+	addTool := tools.Tool{
+		Name:        "Add",
+		Description: "Add two numbers",
+		Execution:   &AddToolExn{},
+	}
+	subTool := tools.Tool{
+		Name:        "Subtract",
+		Description: "Subtract two numbers",
+		Execution:   &SubToolExn{},
+	}
+
+	mulTool := tools.Tool{
+		Name:        "Multiplication",
+		Description: "Multiplication of two numbers",
+		Execution:   &MulToolExn{},
+	}
+	addParStep := engine.NewToolExecutionStep(map[string]string{
+		"a": "10",
+		"b": "20",
+	}, engine.PARALLEL_MODE, addTool)
+	subParStep := engine.NewToolExecutionStep(map[string]string{
+		"a": "30",
+		"b": "20",
+	}, engine.PARALLEL_MODE, subTool)
+	mulParStep := engine.NewToolExecutionStep(map[string]string{
+		"a": "10",
+		"b": "20",
+	}, engine.PARALLEL_MODE, mulTool)
+	parSteps := make([]engine.ToolExecutionStep, 0)
+	parSteps = append(parSteps, addParStep)
+	parSteps = append(parSteps, subParStep)
+	parSteps = append(parSteps, mulParStep)
+	schema := engine.ToolExecutionSchema{
+		Steps: parSteps,
+	}
+	executionEngine := engine.NewToolExecutionEngine()
+	executionEngine.Execute(schema)
+	fmt.Println("RESPONSE FOR PARALLEL TOOLS")
+	for _, result := range executionEngine.GetResults() {
+		fmt.Println(result.Response)
+	}
 }
