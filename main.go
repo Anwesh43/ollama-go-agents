@@ -181,4 +181,21 @@ func main() {
 	for _, result := range executionEngine.GetResults() {
 		fmt.Println(result.Response)
 	}
+	schema1 := engine.ToolExecutionSchema{
+		Steps: []engine.ToolExecutionStep{addParStep},
+	}
+	schema2 := engine.ToolExecutionSchema{
+		Steps: []engine.ToolExecutionStep{subParStep},
+	}
+	schema3 := engine.ToolExecutionSchema{
+		Steps: []engine.ToolExecutionStep{mulParStep},
+	}
+	seqExecutionEngine := engine.NewToolExecutionEngine()
+	seqExecutionEngine.Execute(schema1)
+	fmt.Println("Result1", seqExecutionEngine.Results[0])
+	seqExecutionEngine.Execute(schema2)
+	fmt.Println("Result2", seqExecutionEngine.Results[1])
+	seqExecutionEngine.Execute(schema3)
+	fmt.Println("Result3", seqExecutionEngine.Results[2])
+
 }
