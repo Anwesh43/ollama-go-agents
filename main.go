@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"com.gollm.ollamaagents/agents"
 	clients "com.gollm.ollamaagents/clients"
 	engine "com.gollm.ollamaagents/engine"
 	tools "com.gollm.ollamaagents/tools"
@@ -141,19 +142,19 @@ func main() {
 	// ScanInput(omc2)
 
 	addTool := tools.Tool{
-		Name:        "Add",
-		Description: "Add two numbers",
+		Name:        "add_numbers",
+		Description: "add_numbers tool.Add two numbers. X of type int and Y of type int",
 		Execution:   &AddToolExn{},
 	}
 	subTool := tools.Tool{
-		Name:        "Subtract",
-		Description: "Subtract two numbers",
+		Name:        "sub_numbers",
+		Description: "sub_numbers tool. Subtract two numbers. X of type int and Y of type int",
 		Execution:   &SubToolExn{},
 	}
 
 	mulTool := tools.Tool{
-		Name:        "Multiplication",
-		Description: "Multiplication of two numbers",
+		Name:        "mul_numbers",
+		Description: "mul_numbers tool. Multiplication of two numbers. X of type int and Y of type int",
 		Execution:   &MulToolExn{},
 	}
 	addParStep := engine.NewToolExecutionStep(map[string]string{
@@ -198,4 +199,7 @@ func main() {
 	seqExecutionEngine.Execute(schema3)
 	fmt.Println("Result3", seqExecutionEngine.Results[2])
 
+	tools := []tools.Tool{addTool, subTool, mulTool}
+	agent := agents.NewAgent("You are a helpful mathematics assistant", tools)
+	agent.Invoke("Add 20 and 30. Subtract 50 from 20. Multiply their result")
 }

@@ -145,7 +145,7 @@ func (omc *OllamaClient) GenerateStream(prompt string, onStream StreamHandler, o
 	return err
 }
 
-func (omc *OllamaClient) Chat(prompt string) (error, string) {
+func (omc *OllamaClient) Chat(prompt string, format string) (error, string) {
 	body := make(map[string]interface{})
 	omc.messages = append(omc.messages, Message{
 		role:    "user",
@@ -153,17 +153,20 @@ func (omc *OllamaClient) Chat(prompt string) (error, string) {
 	})
 	body["model"] = omc.model
 	body["messages"] = omc.messages
+	body["format"] = format
+	fmt.Println("BODY", body)
 	err, res := omc.CreatePostCall("http://localhost:11434/api/chat", body)
 	if err != nil {
 		return err, ""
 	}
-	var data OllamaResponse
+	var data OllamaResponseHistory
 	json.Unmarshal([]byte(res), &data)
 	body["messages"] = append(omc.messages, Message{
 		role:    "assisstant",
 		content: res,
 	})
-	return nil, data.Response
+	print("DATA", res)
+	return nil, data.Message.Content
 }
 
 func (omc *OllamaClient) ChatStream(prompt string, onStream StreamHandler, onClose StreamHandler) error {
@@ -174,6 +177,7 @@ func (omc *OllamaClient) ChatStream(prompt string, onStream StreamHandler, onClo
 	})
 	body["model"] = omc.model
 	body["messages"] = omc.messages
+	fmt.Println("BODY", body["messages"])
 	err := omc.CreatePostCallStream("http://localhost:11434/api/chat", body, onStream, func(message string) {
 		body["messages"] = append(omc.messages, Message{
 			role:    "assisstant",
