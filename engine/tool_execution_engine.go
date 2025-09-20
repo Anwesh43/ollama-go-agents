@@ -14,9 +14,9 @@ const (
 )
 
 type ToolExecutionStep struct {
-	parameter map[string]string
-	mode      Mode
-	tool      tools.Tool
+	Parameter map[string]string
+	Mode      Mode
+	Tool      tools.Tool
 }
 
 type ToolExecutionSchema struct {
@@ -39,7 +39,7 @@ func (engine *ToolExecutionEngine) Execute(tes ToolExecutionSchema) {
 	for _, step := range tes.Steps {
 		engine.wg.Add(1)
 		go func() {
-			result := step.tool.Execution.Execute(step.parameter)
+			result := step.Tool.Execution.Execute(step.Parameter)
 			engine.Results = append(engine.Results, result)
 			engine.wg.Done()
 		}()
@@ -53,8 +53,8 @@ func (engine *ToolExecutionEngine) GetResults() []tools.ToolResult {
 
 func NewToolExecutionStep(parameter map[string]string, mode Mode, tool tools.Tool) ToolExecutionStep {
 	return ToolExecutionStep{
-		parameter: parameter,
-		mode:      mode,
-		tool:      tool,
+		Parameter: parameter,
+		Mode:      mode,
+		Tool:      tool,
 	}
 }

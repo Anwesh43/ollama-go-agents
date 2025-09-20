@@ -6,13 +6,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 )
-
-type Message struct {
-	role    string
-	content string
-}
 
 type OllamaMessage struct {
 	Role    string `json:"role"`
@@ -22,7 +18,7 @@ type OllamaMessage struct {
 type OllamaClient struct {
 	model    string
 	client   *http.Client
-	messages []Message
+	messages []OllamaMessage
 }
 
 type OllamaResponse struct {
@@ -47,6 +43,7 @@ func (omc *OllamaClient) CreatePostCall(url string, body map[string]interface{})
 	if err != nil {
 		return err, ""
 	}
+	fmt.Println("BODY_STR", string(bodyBuf))
 	req, err := http.NewRequest("POST", url, bytes.NewReader((bodyBuf)))
 	res, err := omc.client.Do(req)
 	if err != nil {
@@ -147,9 +144,9 @@ func (omc *OllamaClient) GenerateStream(prompt string, onStream StreamHandler, o
 
 func (omc *OllamaClient) Chat(prompt string, format string) (error, string) {
 	body := make(map[string]interface{})
-	omc.messages = append(omc.messages, Message{
-		role:    "user",
-		content: prompt,
+	omc.messages = append(omc.messages, OllamaMessage{
+		Role:    "user",
+		Content: prompt,
 	})
 	body["model"] = omc.model
 	body["messages"] = omc.messages
@@ -161,27 +158,31 @@ func (omc *OllamaClient) Chat(prompt string, format string) (error, string) {
 	}
 	var data OllamaResponseHistory
 	json.Unmarshal([]byte(res), &data)
-	body["messages"] = append(omc.messages, Message{
-		role:    "assisstant",
-		content: res,
+	body["messages"] = append(omc.messages, OllamaMessage{
+		Role:    "assisstant",
+		Content: res,
 	})
 	print("DATA", res)
+	f, err := os.Create("resp.json")
+	if err == nil {
+		f.Write([]byte(res))
+		f.Close()
+	}
 	return nil, data.Message.Content
 }
 
 func (omc *OllamaClient) ChatStream(prompt string, onStream StreamHandler, onClose StreamHandler) error {
 	body := make(map[string]interface{})
-	omc.messages = append(omc.messages, Message{
-		role:    "user",
-		content: prompt,
+	omc.messages = append(omc.messages, OllamaMessage{
+		Role:    "user",
+		Content: prompt,
 	})
 	body["model"] = omc.model
 	body["messages"] = omc.messages
-	fmt.Println("BODY", body["messages"])
 	err := omc.CreatePostCallStream("http://localhost:11434/api/chat", body, onStream, func(message string) {
-		body["messages"] = append(omc.messages, Message{
-			role:    "assisstant",
-			content: message,
+		body["messages"] = append(omc.messages, OllamaMessage{
+			Role:    "assisstant",
+			Content: message,
 		})
 		onClose(message)
 	})
@@ -200,10 +201,10 @@ func NewOllamaClient(model string) OllamaClient {
 }
 
 func NewOllamaClientHistory(model string, systemInstruction string) OllamaClient {
-	messages := make([]Message, 0)
-	message := Message{
-		role:    "system",
-		content: systemInstruction,
+	messages := make([]OllamaMessage, 0)
+	message := OllamaMessage{
+		Role:    "system",
+		Content: systemInstruction,
 	}
 	messages = append(messages, message)
 	return OllamaClient{
