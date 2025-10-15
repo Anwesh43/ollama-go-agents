@@ -143,18 +143,18 @@ func main() {
 
 	addTool := tools.Tool{
 		Name:        "add_numbers",
-		Description: "add_numbers tool.Add two numbers. X of type int and Y of type int",
+		Description: "add_numbers tool.Add two numbers. a of type int and b of type int",
 		Execution:   &AddToolExn{},
 	}
 	subTool := tools.Tool{
 		Name:        "sub_numbers",
-		Description: "sub_numbers tool. Subtract two numbers. X of type int and Y of type int",
+		Description: "sub_numbers tool. Subtract two numbers. a of type int and b of type int",
 		Execution:   &SubToolExn{},
 	}
 
 	mulTool := tools.Tool{
 		Name:        "mul_numbers",
-		Description: "mul_numbers tool. Multiplication of two numbers. X of type int and Y of type int",
+		Description: "mul_numbers tool. Multiplication of two numbers. a of type int and  of type int",
 		Execution:   &MulToolExn{},
 	}
 	addParStep := engine.NewToolExecutionStep(map[string]string{
@@ -177,7 +177,8 @@ func main() {
 		Steps: parSteps,
 	}
 	executionEngine := engine.NewToolExecutionEngine()
-	executionEngine.Execute(schema)
+	toolMap := make(map[string]tools.Tool)
+	executionEngine.Execute(schema, toolMap)
 	fmt.Println("RESPONSE FOR PARALLEL TOOLS")
 	for _, result := range executionEngine.GetResults() {
 		fmt.Println(result.Response)
@@ -192,11 +193,11 @@ func main() {
 		Steps: []engine.ToolExecutionStep{mulParStep},
 	}
 	seqExecutionEngine := engine.NewToolExecutionEngine()
-	seqExecutionEngine.Execute(schema1)
+	seqExecutionEngine.Execute(schema1, toolMap)
 	fmt.Println("Result1", seqExecutionEngine.Results[0])
-	seqExecutionEngine.Execute(schema2)
+	seqExecutionEngine.Execute(schema2, toolMap)
 	fmt.Println("Result2", seqExecutionEngine.Results[1])
-	seqExecutionEngine.Execute(schema3)
+	seqExecutionEngine.Execute(schema3, toolMap)
 	fmt.Println("Result3", seqExecutionEngine.Results[2])
 
 	tools := []tools.Tool{addTool, subTool, mulTool}

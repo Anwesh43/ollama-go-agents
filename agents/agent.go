@@ -17,6 +17,7 @@ type AgentStep struct {
 	Thought     string                     `json:"thought"`
 	Action      engine.ToolExecutionSchema `json:"action"`
 	Observation string                     `json:"observation"`
+	IsFinished  bool                       `json:"isFinished"`
 }
 
 type Agent struct {
@@ -40,7 +41,7 @@ func NewAgent(systemInstruction string, toolArr []tools.Tool) *Agent {
 	}
 	return &Agent{
 		systemInstruction:   si,
-		llmClient:           clients.NewOllamaClientHistory("llama3.1:8b", si),
+		llmClient:           clients.NewOllamaClientHistory("qwen3:8b", si),
 		toolExecutionEngine: engine.NewToolExecutionEngine(),
 		tools:               toolMap,
 	}
@@ -52,12 +53,17 @@ func (a *Agent) Invoke(prompt string) {
 	// }, func(message string) {
 	// 	fmt.Println("Final Message", message)
 	// })
-	err, resp := a.llmClient.Chat(prompt, "json")
-	if err != nil {
-		print(err)
+	isFinished := false
+	for !isFinished {
+		err, resp := a.llmClient.Chat(prompt, "json")
+		if err != nil {
+			print(err)
+		}
+		fmt.Println(resp)
+		var agentStep AgentStep
+		json.Unmarshal([]byte(resp), &agentStep)
+		fmt.Println("AGENT_STEP", agentStep)
+		a.toolExecutionEngine.Execute(agentStep.Action, a.tools)
+		isFinished = agentStep.IsFinished
 	}
-	fmt.Println(resp)
-	var agentStep AgentStep
-	json.Unmarshal([]byte(resp), &agentStep)
-	fmt.Println("AGENT_STEP", agentStep.Action.Steps[0].Tool.Name)
 }

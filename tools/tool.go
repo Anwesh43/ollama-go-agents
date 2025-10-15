@@ -17,5 +17,5 @@ type Tool struct {
 	Name        string
 	Description string
 	Execution   ToolExecution
-	Parameters  []ToolParameter
+	Parameters  map[string]string
 }

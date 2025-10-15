@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"sync"
 
 	tools "com.gollm.ollamaagents/tools"
@@ -14,13 +15,12 @@ const (
 )
 
 type ToolExecutionStep struct {
-	Parameter map[string]string
-	Mode      Mode
-	Tool      tools.Tool
+	Mode Mode       `json:"mode"`
+	Tool tools.Tool `json:"tool"`
 }
 
 type ToolExecutionSchema struct {
-	Steps []ToolExecutionStep
+	Steps []ToolExecutionStep `json:"steps"`
 }
 
 type ToolExecutionEngine struct {
@@ -34,27 +34,33 @@ func NewToolExecutionEngine() ToolExecutionEngine {
 	}
 }
 
-func (engine *ToolExecutionEngine) Execute(tes ToolExecutionSchema) {
+func (engine *ToolExecutionEngine) Execute(tes ToolExecutionSchema, toolMap map[string]tools.Tool) {
 
 	for _, step := range tes.Steps {
 		engine.wg.Add(1)
 		go func() {
-			result := step.Tool.Execution.Execute(step.Parameter)
+			fmt.Println("PARAMS", step.Tool.Parameters)
+			currTool, ok := toolMap[step.Tool.Name]
+			if !ok {
+				currTool = step.Tool
+			}
+			result := currTool.Execution.Execute(step.Tool.Parameters)
+			fmt.Println("RESULT", result.Response)
 			engine.Results = append(engine.Results, result)
 			engine.wg.Done()
 		}()
 	}
 	engine.wg.Wait()
+	fmt.Println("Results", engine.Results)
 }
 
 func (engine *ToolExecutionEngine) GetResults() []tools.ToolResult {
 	return engine.Results
 }
 
-func NewToolExecutionStep(parameter map[string]string, mode Mode, tool tools.Tool) ToolExecutionStep {
+func NewToolExecutionStep(parameters map[string]string, mode Mode, tool tools.Tool) ToolExecutionStep {
 	return ToolExecutionStep{
-		Parameter: parameter,
-		Mode:      mode,
-		Tool:      tool,
+		Mode: mode,
+		Tool: tool,
 	}
 }
